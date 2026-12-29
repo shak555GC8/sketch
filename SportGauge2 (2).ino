@@ -1056,26 +1056,39 @@ static void drawSets(){
   if(ui.top+5<n){ line(183,350,195,356,3,cWHITE); line(195,356,207,350,3,cWHITE); }
 }
 
-// ---------- космическая заставка ----------
+// ---------- оптитронная заставка ----------
+static void splashDial(float cx,float cy,int max,int step,int labelStep,const char *unit,float value){
+  disc(cx,cy,91,C(0x02040A));
+  gdisc(cx,cy,86,C(0x17243A),C(0x050912));
+  arc(cx,cy,80,5,225,270,C(0x15404D),C(0x15404D),0.5f,false);
+  arc(cx,cy,80,2.4f,225,270,C(0x33E6C8),C(0x33E6C8),0.9f,false);
+  int count=max/step;
+  for(int i=0;i<=count;i++){
+    float ratio=i/float(count),a=225+270*ratio,x1,y1,x2,y2;
+    bool major=(i*step)%labelStep==0;
+    Col col=ratio>=0.8f?C(0xFF5A5A):major?cWHITE:C(0x7890A8);
+    polar(cx,cy,major?61:68,a,x1,y1); polar(cx,cy,76,a,x2,y2);
+    if(major) line(x1,y1,x2,y2,5,col,0.22f);
+    line(x1,y1,x2,y2,major?2.8f:1.5f,col);
+    if(major){ char label[8]; snprintf(label,sizeof(label),"%d",i*step);
+      polar(cx,cy,49,a,x1,y1); text(F18,label,lroundf(x1),lroundf(y1),col); }
+  }
+  text(F18,unit,lroundf(cx),lroundf(cy+45),C(0x8FA6BC));
+  float a=225+270*value,x,y; polar(cx,cy,65,a,x,y);
+  capsule(cx,cy,x,y,5,1.3f,C(0xFF4A3D),0.24f);
+  capsule(cx,cy,x,y,3.2f,1,C(0xFF654A));
+  disc(cx,cy,9,C(0xDCE8F2)); disc(cx,cy,5,C(0x303C4D));
+}
 static void splash(float t){          // t: секунды от старта, длительность ~3.6
-  radialBg(C(0x14105A),C(0x000004));
-  uint32_t r=12345;
-  float warp=t<2.0f?(1-t/2.0f):0;
-  for(int i=0;i<170;i++){
-    r=r*1103515245u+12345u; float a=(r>>8)%3600/10.f; r=r*1103515245u+12345u; float d0=(r>>8)%1000/1000.f;
-    float d=fmodf(d0+t*(0.08f+warp*0.55f),1.0f), rad=8+d*d*230, x1,y1,x2,y2;
-    polar(195,195,rad,a,x1,y1); polar(195,195,rad-1-warp*d*70,a,x2,y2);
-    capsule(x2,y2,x1,y1,0.3f,0.6f+d*1.5f,(i%7)?cWHITE:(i%2?C(0x8FD8FF):C(0xC9A6FF)),0.25f+0.75f*d);
-  }
-  if(t>1.3f){ float k=fminf((t-1.3f)/0.8f,1), e=1-(1-k)*(1-k)*(1-k);
-    float py=235+(1-e)*230;
-    for(int i=5;i>0;i--) disc(195,py-40,62+i*7,C(0x5B4BFF),0.07f*e);
-    arc(195,py-40,94,5,60,240,C(0x4FD8FF),C(0x9A6BFF),0.55f*e);
-    gdisc(195,py-40,64,C(0x9F8CFF),C(0x120A55));
-    disc(172,py-62,20,cWHITE,0.10f);
-    arc(195,py-40,94,5,300,120,C(0x9A6BFF),C(0x4FD8FF),e);
-    float a,b; polar(195,py-40,94,t*140,a,b); disc(a,b,7,cWHITE,e);
-  }
+  radialBg(C(0x101A29),C(0x02040A));
+  float p=fminf(t/3.6f,1), sweep;
+  if(p<0.62f){ float k=p/0.62f; sweep=k*k*(3-2*k); }
+  else { float k=(p-0.62f)/0.38f; k=k*k*(3-2*k); sweep=1-k; }
+  splashDial(101,193,8,1,2,"x1000",sweep);
+  splashDial(289,193,240,40,40,"km/h",sweep);
+  float glow=fminf(fmaxf((t-2.25f)/0.7f,0),1);
+  text(F24,"SPORT GAUGE",195,326,C(0x33E6C8),glow);
+  text(F18,"OPTITRON",195,352,C(0x9DB4C9),glow*0.8f);
 }
 
 // ############ ЖЕЛЕЗО: ЭКРАН, КОЛЕСО, СЕНСОР ############
@@ -1353,7 +1366,7 @@ void setup(){
   attachInterrupt(digitalPinToInterrupt(ENC_A),encIsr,CHANGE);
   attachInterrupt(digitalPinToInterrupt(ENC_B),encIsr,CHANGE);
   xTaskCreatePinnedToCore(netTask,"net",12288,nullptr,1,nullptr,0);
-  if(cfg.splash){                                        // космическая заставка
+  if(cfg.splash){                                        // оптитронная заставка
     beep(60,1400); uint32_t t0=millis();
     while(millis()-t0<3600){ fb=workBuf; splash((millis()-t0)/1000.f); forcePush=true; present(workBuf); delay(1); }
   }
